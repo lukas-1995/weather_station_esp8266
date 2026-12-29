@@ -16,7 +16,7 @@ const char* WIFI_AP_NAME = "WeatherStation-Setup";
 const byte CONFIG_PIN = 2; // D4/GPIO2: GND at boot forces portal
 
 const byte DHT_PIN = D5;
-const byte RAIN_PIN = D0;
+const byte RAIN_ANALOG_PIN = A0;
 const byte PMS_RX_PIN = D7;
 const byte PMS_TX_PIN = D6;
 
@@ -34,7 +34,9 @@ bool bmpOK = false;
 bool groveOK = false;
 
 float bhLux = 0;
+float rainPercent = 0;
 uint16_t groveVis = 0;
+uint16_t groveIR = 0;
 uint16_t pm25 = 0;
 uint16_t pm10 = 0;
 
@@ -246,8 +248,8 @@ void readSensors() {
     groveIR = groveSun.ReadIR();
   }
 
-  int r = digitalRead(RAIN_PIN);
-  wet = RAIN_WET_LOW ? (r == LOW) : (r == HIGH);
+  int rainRaw = analogRead(RAIN_ANALOG_PIN);
+  rainPercent = 100.0 * (1 - rainRaw / 1024.0);
 }
 
 void uploadThingSpeak() {
@@ -266,7 +268,7 @@ void uploadThingSpeak() {
   ThingSpeak.setField(1, bmpT);        // BMP280 temperature
   ThingSpeak.setField(2, bmpP);        // BMP280 pressure
   ThingSpeak.setField(3, dhtH);        // DHT22 humidity
-  ThingSpeak.setField(4, wet ? 1 : 0); // Rain: 0=dry, 1=wet
+  ThingSpeak.setField(4, rainPercent); // Rain Percentage
   ThingSpeak.setField(5, bhLux);       // BH1750 lux
   ThingSpeak.setField(6, groveIR);    // Grove sunlight
   ThingSpeak.setField(7, pm25);        // PM2.5
@@ -295,7 +297,6 @@ void setup() {
   // Then initialize sensors.
   Wire.begin(D2, D1);
 
-  pinMode(RAIN_PIN, INPUT);
   dht.begin();
 
   bhOK = bh.begin();       // Default address 0x23
